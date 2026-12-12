@@ -49,6 +49,7 @@ const unsigned kArea = 0x17, kStreet = 0x1a, kDist = 0x1b, kUnit = 0x1c, kDraw =
 const unsigned k6waArea = 0x01, k6waDist = 0x03, k6waUnit = 0x04, k6waDrawA = 0x05, k6waDrawB = 0x06;
 bool g_6wa = false;
 volatile int g_probeFktDone = 0, g_probeFktHasC01 = 0, g_probeC04 = -1, g_probeC04Op = -1;
+uint8_t g_probeFktRaw[64]; size_t g_probeFktLen = 0;   // the FktIDs answer as it came, for the log
 const int kNear = 1000;                              // metres: the maneuver arrow only from here on
 const uint8_t kColour = 0x02;                        // white in the palette test
 const uint8_t kLaneGrey = 0x0e;                      // grey in the palette test (lanes not to take)
@@ -99,6 +100,8 @@ void onMsg(const nbt::most::View& m, nbt::most::MsgClass cls, void*) {
             if (0xC01u >= s && 0xC01u <= e) hasC01 = 1;
         }
         g_probeFktHasC01 = hasC01;
+        g_probeFktLen = m.len < sizeof(g_probeFktRaw) ? m.len : sizeof(g_probeFktRaw);
+        memcpy(g_probeFktRaw, m.data, g_probeFktLen);
         g_probeFktDone = 1;
     }
     if (m.fblock == kFb && m.src == kKombi && m.fkt == 0xC04 && (m.op == 0xD || m.op == 0xF) && g_probeC04 < 0)
@@ -342,6 +345,11 @@ void detectCluster() {
     if ((g_probeFktDone && !g_probeFktHasC01) || g_probeC04 == 0) g_6wa = true;
     printf("[cluster] detected %s (FktIDs=%d C01=%d C04(17)=%d, its op %d)\n",
            g_6wa ? "6WA" : "6WB", g_probeFktDone, g_probeFktHasC01, g_probeC04, g_probeC04Op);
+    // its bytes: three 6WA cars (JayJay3071/nbt-android-auto #104, #108, valinet/nbt-aacp discussion 31) had C01 in it and
+    // no C04 answer at all; whether the 6WA lists C01 or the pairs are read one value off only the bytes can tell
+    printf("[cluster] FktIDs answer, %u bytes:", (unsigned)g_probeFktLen);
+    for (size_t i = 0; i < g_probeFktLen; ++i) printf(" %02X", g_probeFktRaw[i]);
+    printf("\n");
 }
 // ---- lane row at the bottom of the plane: one small filled arrow per lane, the lane(s) to take bright ----------------
 struct Lane { int shape; bool take; };
