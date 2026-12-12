@@ -71,7 +71,7 @@ SLOT_PROVEN = 'proven'                          # the plugin, after the slot's f
 # among the words before them; '>|' and '&>' write to a file), a slay naming any program not ours (only the last name
 # was looked at); a cd counts only for what follows it with && (cd x || rm y, (cd x); rm y run rm elsewhere).
 CHANGES = {'rm', 'rmdir', 'mv', 'cp', 'touch', 'mkdir', 'chmod', 'ln'}
-READS = {'uname', 'test', 'ls', 'cksum', 'cat', 'pidin', 'grep', 'sed', 'true'}
+READS = {'uname', 'test', 'ls', 'cksum', 'cat', 'pidin', 'grep', 'sed', 'true', 'sloginfo', 'tail'}
 OTHERS = {'cd', 'echo', 'slay'}                 # the only other programs the installer runs (checked below)
 OUR_PROGRAMS = {'native_service', 'nbt_cluster'}
 SEPARATORS = {'&&', '||', ';', '(', ')', '|', '&'}
@@ -608,6 +608,11 @@ def save_logs(nbt, log, target_zip, root=''):
                              '-e NmeCmdLine' % (root + RT_DIR, root + RT_DIR, root + RT_DIR, root + PLUGIN_DIR),
                              check=False)
         archive.writestr('overview.txt', data)
+        # the system log as it is now, unfiltered: logs/slog-tail.txt keeps only display and audio lines, so the USB
+        # (io-usb, vdev-medialaunch) and camera lines (DECODER.md: "missed frame mode on" before "NEW STREAM") were
+        # never in a ZIP
+        _, data, _ = nbt.run('sloginfo 2>/dev/null | tail -3000', check=False)
+        archive.writestr('slog.txt', data)
     log('%d files saved: %s' % (count, target_zip))
 
 
