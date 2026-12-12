@@ -339,7 +339,11 @@ class Nbt:
                 out.extend(channel.recv(65536))
             while channel.recv_stderr_ready():
                 err.extend(channel.recv_stderr(65536))
-            if channel.exit_status_ready() and not channel.recv_ready() and not channel.recv_stderr_ready():
+            # done at EOF, not at the exit status: OpenSSH sends that as soon as the command exits, ahead of output
+            # still in its buffer (session.c, session_exit_message), so a 1 MB read-back came back short whenever
+            # the link was slower than the head unit (against a local OpenSSH behind 100 Mbit: every time)
+            if (channel.eof_received or channel.closed) and channel.exit_status_ready() \
+                    and not channel.recv_ready() and not channel.recv_stderr_ready():
                 break
             if time.monotonic() > deadline:
                 channel.close()
@@ -364,7 +368,7 @@ class Nbt:
         _, back, _ = self.run("cat '%s'" % tmp)
         if back != data:
             self.run("rm -f '%s'" % tmp, check=False)
-            raise InstallError('Read-back mismatch: ' + target)
+            raise InstallError('Read-back mismatch: %s (%d of %d bytes back)' % (target, len(back), len(data)))
         self.run("chmod %s '%s' && mv '%s' '%s'" % (mode, tmp, tmp, target))
 
 
