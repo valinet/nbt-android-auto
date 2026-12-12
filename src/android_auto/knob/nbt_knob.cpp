@@ -3091,6 +3091,7 @@ List g_cur;
 uint8_t g_nextId = 0x80;
 int g_signal = 0;
 long long g_subscribeAt = 0;    // the next notification request (until the HMI answers)
+int g_subscribeTries = 0;
 struct Call { int st, dir; std::string number, name; };
 Call g_call;
 long long g_callPollMs = 0, g_titlePollMs = 0;
@@ -3481,7 +3482,7 @@ void subscribe(nbt::most::Client& most, bool set) {
 }
 
 void step(nbt::most::Client& most) {
-    if (most.state() != nbt::most::kUp) { g_subscribeAt = 0; return; }
+    if (most.state() != nbt::most::kUp) { g_subscribeAt = 0; g_subscribeTries = 0; return; }
     Event q[32];
     int n;
     long long hmi;
@@ -3499,7 +3500,9 @@ void step(nbt::most::Client& most) {
     if (!heard && now >= g_subscribeAt) {
         if (g_subscribeAt) printf("[Cluster] the HMI has not answered the notification request yet: again\n");
         subscribe(most, true);
-        g_subscribeAt = now + kSubscribeMs;
+        // every 10 s for a minute, then once a minute: an HMI that never answers (JayJay3071/nbt-android-auto#104) got
+        // 16 messages and ~0.36 s of this loop every 10 s for the whole drive; the others answered the first
+        g_subscribeAt = now + (++g_subscribeTries < 6 ? kSubscribeMs : 6 * kSubscribeMs);
     }
     const bool phoneMode = telModeOn() && sessionRunning() && carPlaySession();
     if (now - g_callPollMs >= 150) {
